@@ -55,7 +55,46 @@ export function arabicDecimal(raw: string): string {
   return `${w} فاصلة ${f}`;
 }
 
-/** Spoken text: course codes letter by letter, numbers and percentages in words. Dates and times stay as they are. */
+/** The same number after a preposition (genitive): اثنان → اثنين، ثلاثون → ثلاثين، مئتان → مئتين. */
+export function oblique(words: string): string {
+  return words
+    .replace(/اثنان/g, 'اثنين')
+    .replace(/اثنا عشر/g, 'اثني عشر')
+    .replace(/مئتان/g, 'مئتين')
+    .replace(/ألفان/g, 'ألفين')
+    .replace(/(عشر|ثلاث|أربع|خمس|ست|سبع|ثمان|تسع)ون/g, '$1ين');
+}
+
+/**
+ * Words after which a number takes the -ين form: prepositions and nouns before it
+ * (genitive: من، نحو، بنسبة، من أصل…) and the verbs whose object or predicate it is
+ * (accusative: أنهى 121 ساعة، يبلغ 66.7%، كان 1.29…).
+ */
+const GENITIVE_BEFORE = new Set([
+  // genitive
+  'من', 'عن', 'الى', 'على', 'في', 'نحو', 'حوالي', 'حوالى', 'قرابة', 'بين', 'بعد', 'قبل', 'منذ', 'مع', 'عند', 'حتى', 'لدى',
+  'نسبة', 'بنسبة', 'بمعدل', 'بمقدار', 'مقدار', 'بواقع', 'اصل', 'مجموع', 'اجمالي', 'باجمالي', 'بمجموع',
+  // accusative: verbs before their object, كان and its sisters before their predicate
+  'انهى', 'ينهي', 'انهت', 'تنهي', 'اكمل', 'يكمل', 'اكملت', 'تكمل', 'اجتاز', 'يجتاز', 'اجتازت', 'تجتاز',
+  'بلغ', 'يبلغ', 'بلغت', 'تبلغ', 'تجاوز', 'يتجاوز', 'تجاوزت', 'تتجاوز', 'يساوي', 'تساوي', 'يعادل', 'تعادل',
+  'حقق', 'يحقق', 'حققت', 'تحقق', 'سجل', 'يسجل', 'سجلت', 'تسجل', 'يحتاج', 'تحتاج', 'يتطلب', 'تتطلب', 'يتطلب',
+  'درس', 'يدرس', 'درست', 'تدرس', 'اضاف', 'يضيف', 'اضافت', 'تضيف', 'يحمل', 'تحمل',
+  'كان', 'كانت', 'يكون', 'تكون', 'اصبح', 'اصبحت', 'يصبح', 'تصبح', 'صار', 'صارت', 'ليس', 'ليست', 'ظل', 'ظلت', 'مازال', 'ما زال',
+]);
+const plainWord = (w: string) =>
+  w
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[^\u0621-\u064A]/g, '');
+
+/** Is the number at this position preceded by a word that makes it genitive? */
+function afterPreposition(text: string, offset: number): boolean {
+  const word = plainWord(text.slice(0, offset).trimEnd().split(/\s+/).pop() || '');
+  // و / ف joined to the word (وكان، فمن) do not change it.
+  return GENITIVE_BEFORE.has(word) || (/^[وف]/.test(word) && GENITIVE_BEFORE.has(word.slice(1)));
+}
+
+/** Spoken text: course codes letter by letter, numbers and percentages in words (with the right case after prepositions). Dates and times stay as they are. */
 export function speakNumbers(text: string, lang: 'ar' | 'en' = 'ar'): string {
   if (lang !== 'ar' || !text) return text;
   let s = String(text)
@@ -63,12 +102,13 @@ export function speakNumbers(text: string, lang: 'ar' | 'en' = 'ar'): string {
     .replace(/(\d)٫(\d)/g, '$1.$2')
     .replace(/(\d),(?=\d{3}\b)/g, '$1');
   // Course codes: CS 210 / CS-210 / cs210 → سي إس مئتان وعشرة
-  s = s.replace(/\b([A-Za-z]{2,4})\s?-?(\d{3})\b/g, (_m, letters: string, num: string) => {
+  const caseFor = (words: string, src: string, offset: number) => (afterPreposition(src, offset) ? oblique(words) : words);
+  s = s.replace(/\b([A-Za-z]{2,4})\s?-?(\d{3})\b/g, (_m, letters: string, num: string, offset: number, src: string) => {
     const said = [...letters.toUpperCase()].map(c => LETTERS[c] || c).join(' ');
-    return `${said} ${arabicNumber(Number(num))}`;
+    return `${said} ${caseFor(arabicNumber(Number(num)), src, offset)}`;
   });
   // Percentages, then plain numbers (not parts of dates, times or ranges like 2026/2027 or 10:30).
-  s = s.replace(/(?<![\d.\/:\-])(\d+(?:\.\d+)?)\s?[%٪](?![\d])/g, (_m, num: string) => `${arabicDecimal(num)} بالمئة`);
-  s = s.replace(/(?<![\d.\/:\-])(\d+(?:\.\d+)?)(?![\d\/:\-]|\.\d)/g, (_m, num: string) => arabicDecimal(num));
+  s = s.replace(/(?<![\d.\/:\-])(\d+(?:\.\d+)?)\s?[%٪](?![\d])/g, (_m, num: string, offset: number, src: string) => `${caseFor(arabicDecimal(num), src, offset)} بالمئة`);
+  s = s.replace(/(?<![\d.\/:\-])(\d+(?:\.\d+)?)(?![\d\/:\-]|\.\d)/g, (_m, num: string, offset: number, src: string) => caseFor(arabicDecimal(num), src, offset));
   return s.replace(/\s{2,}/g, ' ').trim();
 }

@@ -69,12 +69,15 @@ assert(split.text.startsWith('المعدل **1.78**') && split.speech === 'مع�
 const noTags = splitReply('**عدد الطلاب**: 12\n- أحمد\n- منى');
 assert(!noTags.speech.includes('**') && noTags.speech.includes('عدد الطلاب'), 'without a <speech> part, a clean spoken version is made from the reply');
 assert(toSpeech('x'.repeat(1000)).length <= 320, 'the spoken version stays short');
-assert(speakNumbers('معدلك 1.78 وحضورك 66.7% في CS 210.') === 'معدلك واحد فاصلة ثمانية وسبعون وحضورك ستة وستون فاصلة سبعة بالمئة في سي إس مئتان وعشرة.', 'spoken numbers: GPA, percentage and course code in correct Arabic words');
+assert(speakNumbers('معدلك 1.78 وحضورك 66.7% في CS 210.') === 'معدلك واحد فاصلة ثمانية وسبعون وحضورك ستة وستون فاصلة سبعة بالمئة في سي إس مئتين وعشرة.', 'spoken numbers: GPA, percentage and course code in correct Arabic words');
 assert(speakNumbers('المعدل 2.00 والحد 2.5') === 'المعدل اثنان والحد اثنان فاصلة خمسة', 'trailing zeros are not read (2.00 → اثنان)');
 assert(arabicNumber(15) === 'خمسة عشر' && arabicNumber(101) === 'مئة وواحد' && arabicNumber(2026) === 'ألفان وستة وعشرون' && arabicNumber(39) === 'تسعة وثلاثون', 'whole numbers in words (15, 101, 2026, 39)');
 assert(speakNumbers('العام 2026/2027 الساعة 10:30') === 'العام 2026/2027 الساعة 10:30', 'academic years and times are left for the voice to read');
 assert(speakNumbers('GPA 1.78', 'en') === 'GPA 1.78', 'English speech is left as it is');
-assert(speakNumbers('مُعَدَّلُكَ 1.78 فِي CS 210.') === 'مُعَدَّلُكَ واحد فاصلة ثمانية وسبعون فِي سي إس مئتان وعشرة.', 'numbers are read correctly inside a vocalised sentence');
+assert(speakNumbers('أَقَلُّ مِنْ 2.00') === 'أَقَلُّ مِنْ اثنين' && speakNumbers('أَيْ نَحْوَ 38.61%') === 'أَيْ نَحْوَ ثمانية وثلاثين فاصلة واحد وستين بالمئة', 'after a preposition the number takes the genitive (من اثنين، نحو ثمانية وثلاثين)');
+assert(speakNumbers('هُوَ 39 طَالِبًا مِنْ أَصْلِ 101') === 'هُوَ تسعة وثلاثون طَالِبًا مِنْ أَصْلِ مئة وواحد' && speakNumbers('بِنِسْبَةِ 66.7%') === 'بِنِسْبَةِ ستة وستين فاصلة سبعة بالمئة', 'elsewhere it stays nominative (هو تسعة وثلاثون); بنسبة takes the genitive');
+assert(speakNumbers('أَنْهَى 121 سَاعَةً وَمُعَدَّلُهُ 1.35') === 'أَنْهَى مئة وواحد وعشرين سَاعَةً وَمُعَدَّلُهُ واحد فاصلة خمسة وثلاثون' && speakNumbers('وَكَانَ 1.29 وَيَبْلُغُ 66.7%') === 'وَكَانَ واحد فاصلة تسعة وعشرين وَيَبْلُغُ ستة وستين فاصلة سبعة بالمئة', 'after a verb whose object the number is (أنهى، وكان، ويبلغ) it takes -ين; as a predicate (ومعدله 1.35) it does not');
+assert(speakNumbers('مُعَدَّلُكَ 1.78 فِي CS 210.') === 'مُعَدَّلُكَ واحد فاصلة ثمانية وسبعون فِي سي إس مئتين وعشرة.', 'numbers are read correctly inside a vocalised sentence');
 
 // ---------------------------------------------------------------- tools and permissions
 const names = TOOLS.map(t => t.name);
