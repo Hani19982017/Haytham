@@ -7,9 +7,32 @@ import { openAiSpeech, openAiTranscribe } from './providers/openai.js';
  * The assistant's voice: a male voice speaking Modern Standard Arabic.
  * Gemini (free key) or the OpenAI-compatible service makes the audio; when
  * neither is set or both fail, the browser reads the text with its own voice.
+ * (Claude has no voice of its own, so with only a Claude key the browser speaks.)
  */
 const cache = new Map<string, { audio: Buffer; mime: string }>();
 const MAX_CACHE = 80;
+
+/** A service whose key was refused is skipped for a while instead of failing on every reply. */
+const refusedUntil = new Map<string, number>();
+const REFUSED_FOR_MS = 30 * 60_000;
+const keyRefused = (err: any) =>
+  [401, 403].includes(Number(err?.status)) || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|invalid.{0,20}api.?key|unauthori[sz]ed/i.test(String(err?.message || err));
+const usable = (engine: string) => (refusedUntil.get(engine) || 0) < Date.now();
+function noteFailure(engine: string, err: any) {
+  if (keyRefused(err)) refusedUntil.set(engine, Date.now() + REFUSED_FOR_MS);
+}
+
+/** Can the server make the voice right now (otherwise the browser speaks)? */
+export function serverVoiceReady(): boolean {
+  const s = aiSettings();
+  return s.voice && ((!!s.gemini && usable('gemini')) || (!!s.openai && usable('openai')));
+}
+
+/** Can the server turn recorded speech into text right now? */
+export function serverTranscribeReady(): boolean {
+  const s = aiSettings();
+  return (!!s.openai && usable('openai-stt')) || (!!s.gemini && usable('gemini-stt'));
+}
 
 /** Clean text for reading aloud: no markdown, no emoji, not too long. */
 export function speakable(text: string, max = 600): string {
@@ -32,8 +55,8 @@ export async function synthesize(text: string, lang: 'ar' | 'en'): Promise<{ aud
 
   const attempts: { engine: string; run: () => Promise<{ audio: Buffer; mime: string }> }[] = [];
   // Gemini first when there is a Gemini key: its voices read Arabic best on the free tier.
-  if (s.gemini) attempts.push({ engine: 'gemini', run: () => geminiSpeech(s.gemini!, clean, lang) });
-  if (s.openai) attempts.push({ engine: 'openai', run: () => openAiSpeech(s.openai!, clean, lang) });
+  if (s.gemini && usable('gemini')) attempts.push({ engine: 'gemini', run: () => geminiSpeech(s.gemini!, clean, lang) });
+  if (s.openai && usable('openai')) attempts.push({ engine: 'openai', run: () => openAiSpeech(s.openai!, clean, lang) });
 
   for (const a of attempts) {
     try {
@@ -44,6 +67,7 @@ export async function synthesize(text: string, lang: 'ar' | 'en'): Promise<{ aud
         return { ...out, engine: a.engine };
       }
     } catch (err: any) {
+      noteFailure(a.engine, err);
       console.warn(`[Assistant] voice (${a.engine}) failed: ${err?.message || err}`);
     }
   }
@@ -52,14 +76,15 @@ export async function synthesize(text: string, lang: 'ar' | 'en'): Promise<{ aud
 
 export async function transcribe(audio: Buffer, mime: string, lang: 'ar' | 'en'): Promise<string | null> {
   const s = aiSettings();
-  const attempts: (() => Promise<string>)[] = [];
-  if (s.openai) attempts.push(() => openAiTranscribe(s.openai!, audio, mime, lang));
-  if (s.gemini) attempts.push(() => geminiTranscribe(s.gemini!, audio, mime, lang));
-  for (const run of attempts) {
+  const attempts: { engine: string; run: () => Promise<string> }[] = [];
+  if (s.openai && usable('openai-stt')) attempts.push({ engine: 'openai-stt', run: () => openAiTranscribe(s.openai!, audio, mime, lang) });
+  if (s.gemini && usable('gemini-stt')) attempts.push({ engine: 'gemini-stt', run: () => geminiTranscribe(s.gemini!, audio, mime, lang) });
+  for (const a of attempts) {
     try {
-      const text = await run();
+      const text = await a.run();
       if (text) return text;
     } catch (err: any) {
+      noteFailure(a.engine, err);
       console.warn(`[Assistant] transcription failed: ${err?.message || err}`);
     }
   }

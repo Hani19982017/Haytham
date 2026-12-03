@@ -9,6 +9,7 @@ import type { ChatProvider, ToolExecutor } from './providers/provider.js';
 import { ProviderError } from './providers/provider.js';
 import { openAiProvider } from './providers/openai.js';
 import { geminiProvider } from './providers/gemini.js';
+import { anthropicProvider } from './providers/anthropic.js';
 
 const MAX_TOOL_CALLS = 14;
 const MAX_RESULT_CHARS = 14_000;
@@ -36,6 +37,7 @@ function safeClip(value: unknown): unknown {
 
 export function providerFor(): ChatProvider | null {
   const s = aiSettings();
+  if (s.provider === 'anthropic' && s.anthropic) return anthropicProvider(s.anthropic);
   if (s.provider === 'openai' && s.openai) return openAiProvider(s.openai);
   if (s.provider === 'gemini' && s.gemini) return geminiProvider(s.gemini);
   return null;
@@ -131,7 +133,9 @@ export async function runAssistant(o: RunOptions): Promise<void> {
           lang === 'ar'
             ? status === 429
               ? 'خدمة الذكاء الاصطناعي مشغولة (انتهت الحصة مؤقتاً)، أكمل لك بالوضع المحلي.'
-              : 'تعذّر الوصول لخدمة الذكاء الاصطناعي، أكمل لك بالوضع المحلي.'
+              : status === 401 || status === 403
+                ? 'مفتاح خدمة الذكاء الاصطناعي غير مقبول، أكمل لك بالوضع المحلي.'
+                : 'تعذّر الوصول لخدمة الذكاء الاصطناعي، أكمل لك بالوضع المحلي.'
             : 'The AI service is unavailable; continuing in local mode.',
       });
       ctx.memo.clear();

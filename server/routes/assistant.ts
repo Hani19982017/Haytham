@@ -3,7 +3,8 @@ import type { AssistantCaller, AssistantEvent, ChatTurn, Lang } from '../assista
 import { createLoopbackApi } from '../assistant/loopback.js';
 import { runAssistant, providerFor } from '../assistant/runner.js';
 import { verifyAction, markUsed } from '../assistant/actions.js';
-import { synthesize, transcribe } from '../assistant/speech.js';
+import { synthesize, transcribe, serverVoiceReady, serverTranscribeReady } from '../assistant/speech.js';
+import { warmUp } from '../assistant/providers/anthropic.js';
 import { aiSettings } from '../assistant/config.js';
 import { examples } from '../assistant/local.js';
 import { ToolError } from '../assistant/types.js';
@@ -54,12 +55,14 @@ export function createAssistantRouter(getCaller: (req: Request) => AssistantCall
     const s = aiSettings();
     const provider = providerFor();
     const lang = langOf(req.query.lang);
+    // The panel asks for the status when it opens: wake a sleeping gateway now, before the first question.
+    if (provider?.name === 'anthropic' && s.anthropic) warmUp(s.anthropic);
     return res.json({
       mode: provider ? 'ai' : 'local',
       provider: provider?.name || 'local',
-      model: provider?.model || s.gemini?.model || null,
-      voice: s.voice && (s.gemini || s.openai) ? 'server' : 'browser',
-      transcribe: !!(s.gemini || s.openai),
+      model: provider?.model || (provider?.name === 'gemini' ? s.gemini?.model : null) || null,
+      voice: serverVoiceReady() ? 'server' : 'browser',
+      transcribe: serverTranscribeReady(),
       examples: examples({ caller, lang } as any),
     });
   });
