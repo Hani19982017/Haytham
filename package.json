@@ -15,7 +15,8 @@
     "test:persistence": "tsx server/tests/persistence_verification.test.ts",
     "test:registration": "tsx server/tests/intelligent_registration.test.ts",
     "test:bylaw": "tsx server/tests/bylaw_updates.test.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:assistant": "tsx server/tests/assistant.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

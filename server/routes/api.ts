@@ -39,6 +39,7 @@ import { RegistrationRequestRepository } from '../repositories/registrationReque
 import { createRegistrationRouter } from './registration.js';
 import { createEquivalencyRouter } from './equivalency.js';
 import { createTrainingRouter, proofUpload } from './training.js';
+import { createAssistantRouter } from './assistant.js';
 import { RegistrationCenterService } from '../services/registrationCenterService.js';
 import { TrainingService } from '../services/trainingService.js';
 
@@ -206,7 +207,12 @@ apiRouter.use((req: Request, res: Response, next) => {
 // Signing in/out and marking one's own notifications as read are not data changes.
 apiRouter.use((req: Request, res: Response, next) => {
   const caller = getCaller(req);
-  const isPersonalAction = req.path.startsWith('/auth/') || req.path.startsWith('/notifications');
+  // Talking to the assistant is not a data change: any change it proposes runs
+  // through this API again (and is refused here for this role).
+  const isPersonalAction =
+    req.path.startsWith('/auth/') ||
+    (req.path.startsWith('/notifications') && !req.path.startsWith('/notifications/send')) ||
+    req.path.startsWith('/assistant/');
   if (caller && caller.role === 'PROCESS_OFFICER' && req.method !== 'GET' && !isPersonalAction) {
     return res.status(403).json({
       error: 'FORBIDDEN_READ_ONLY',
@@ -228,6 +234,9 @@ apiRouter.use('/equivalency', createEquivalencyRouter(getCaller));
 
 // Summer training with an uploaded proof, reviewed by the advisor
 apiRouter.use('/training', createTrainingRouter(getCaller));
+
+// The AI assistant: chat (text or voice), screen actions and confirmed changes
+apiRouter.use('/assistant', createAssistantRouter(getCaller));
 
 // -------------------------------------------------------------
 // 1. AUTHENTICATION & IDENTITY (Enterprise Credentials + JWT)
@@ -1676,6 +1685,10 @@ apiRouter.post('/students/:id/training', proofUpload, async (req: Request, res: 
 // 4. ADVISOR WORKFLOW
 // -------------------------------------------------------------
 apiRouter.get('/advisor/students', async (req: Request, res: Response) => {
+  const caller = getCaller(req);
+  if (!caller || !['ACADEMIC_ADVISOR', 'ADMIN', 'DEPARTMENT_HEAD', 'PROCESS_OFFICER'].includes(caller.role)) {
+    return res.status(403).json({ error: 'ROLE_FORBIDDEN', messageAr: 'قائمة الطلاب للمرشدين وإدارة الكلية.', messageEn: 'The student list is for advisors and faculty staff.' });
+  }
   try {
     const students = await StudentRepository.listAll();
 
@@ -2898,6 +2911,44 @@ const notificationAuthError = {
   messageAr: 'غير مصرح: يرجى تسجيل الدخول.',
   messageEn: 'Unauthorized: Authentication required.',
 };
+
+// Staff message students (shown in their notifications): an advisor writes to
+// their own students; the administrator and the department head to anyone.
+apiRouter.post('/notifications/send', async (req: Request, res: Response) => {
+  const caller = getCaller(req);
+  if (!caller || !['ACADEMIC_ADVISOR', 'ADMIN', 'DEPARTMENT_HEAD'].includes(caller.role)) {
+    return res.status(403).json({ error: 'ROLE_FORBIDDEN', messageAr: 'إرسال الرسائل للطلاب للمرشد ورئيس القسم ومدير النظام.', messageEn: 'Only advisors, the department head and the administrator message students.' });
+  }
+  const ids: string[] = Array.isArray(req.body?.studentIds) ? [...new Set<string>(req.body.studentIds.map(String))].slice(0, 500) : [];
+  const title = String(req.body?.title || '').trim().slice(0, 120);
+  const message = String(req.body?.message || '').trim().slice(0, 1000);
+  if (!ids.length || !title || !message) {
+    return res.status(400).json({ error: 'MISSING', messageAr: 'حدّد الطلاب وعنوان الرسالة ونصها.', messageEn: 'Give the students, a title and a message.' });
+  }
+  try {
+    const students = (await StudentRepository.listAll()).filter(s => ids.includes(s.id));
+    if (!students.length) return res.status(404).json({ error: 'NOT_FOUND', messageAr: 'لم يُعثر على الطلاب.', messageEn: 'Students not found.' });
+    if (caller.role === 'ACADEMIC_ADVISOR' && students.some(s => s.advisorId !== caller.advisorId)) {
+      return res.status(403).json({ error: 'FORBIDDEN', messageAr: 'يمكنك مراسلة طلابك فقط.', messageEn: 'You can only message your own students.' });
+    }
+    const from = plainName(caller.nameAr);
+    for (const s of students) {
+      await NotificationRepository.create({
+        recipientId: s.id,
+        type: 'GENERAL',
+        titleAr: title,
+        titleEn: title,
+        messageAr: `${message}\n— ${from}`,
+        messageEn: `${message}\n— ${plainName(caller.nameEn)}`,
+      });
+    }
+    await addAuditLog(caller.id, caller.nameAr, caller.role, 'SEND_MESSAGE', 'Notification', ids.slice(0, 5).join(','),
+      `إرسال رسالة «${title}» إلى ${students.length} طالب.`, `Sent “${title}” to ${students.length} student(s).`);
+    return res.json({ success: true, sent: students.length, messageAr: `أُرسلت الرسالة إلى ${students.length} طالب.`, messageEn: `Sent to ${students.length} student(s).` });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 
 apiRouter.get('/notifications', async (req: Request, res: Response) => {
   const caller = getCaller(req);

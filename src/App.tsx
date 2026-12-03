@@ -8,6 +8,7 @@ import {
   useNavigate,
   useLocation,
 } from 'react-router-dom';
+import { MotionConfig, motion } from 'motion/react';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { LanguageProvider, useLanguage } from './context/LanguageContext.js';
 import { Header } from './components/common/Header.js';
@@ -32,122 +33,10 @@ import { StudentAttendanceView } from './components/student/StudentAttendanceVie
 import { AttendCheckInView } from './components/student/AttendCheckInView.js';
 import { StaffAttendanceView } from './components/attendance/StaffAttendanceView.js';
 import { RegistrationCenter } from './components/registration/RegistrationCenter.js';
-import { roleHome, canOpenPath } from './components/common/navigation.js';
-
-// Helper to map URL pathname to sidebar tab
-const getTabFromPath = (pathname: string): string => {
-  const p = pathname.replace(/^\//, '');
-  if (!p || p === 'student' || p === 'student/dashboard') return 'student-dashboard';
-  if (p === 'student/recommendations') return 'student-recommendations';
-  if (p === 'student/study-plan') return 'student-study-plan';
-  if (p === 'student/what-if') return 'student-what-if';
-  if (p === 'student/gpa-plan') return 'student-gpa-plan';
-  if (p === 'student/registration') return 'student-registration';
-  if (p === 'student/training') return 'student-training';
-  if (p === 'student/attendance' || p.startsWith('attend/') || /^a\//i.test(p)) return 'student-attendance';
-
-  if (p === 'advisor' || p === 'advisor/dashboard') return 'advisor-dashboard';
-  if (p === 'advisor/plans') return 'advisor-plans';
-  if (p === 'advisor/students') return 'advisor-students';
-  if (p === 'advisor/registration') return 'advisor-registration';
-
-  if (p === 'instructor' || p === 'instructor/grades') return 'instructor-grades';
-  if (p === 'instructor/attendance') return 'instructor-attendance';
-
-  if (p === 'ta' || p.startsWith('ta/')) return 'ta-attendance';
-
-  if (p === 'admin' || p === 'admin/dashboard') return 'admin-dashboard';
-  if (p === 'admin/users') return 'admin-users';
-  if (p === 'admin/courses') return 'admin-courses';
-  if (p === 'admin/offerings') return 'admin-offerings';
-  if (p === 'admin/rules') return 'admin-rules';
-  if (p === 'admin/import') return 'admin-import';
-  if (p === 'admin/audit') return 'admin-audit';
-  if (p === 'admin/registration') return 'admin-registration';
-  if (p === 'admin/equivalency') return 'admin-equivalency';
-
-  if (p === 'department' || p === 'department/analytics') return 'head-analytics';
-  if (p === 'department/hotspots') return 'head-hotspots';
-  if (p === 'department/seats') return 'head-seats';
-
-  if (p === 'process' || p === 'process/records') return 'process-records';
-  if (p === 'process/registration') return 'process-registration';
-
-  return 'student-dashboard';
-};
-
-// Map sidebar tab selection back to URL route
-const getPathFromTab = (tab: string): string => {
-  switch (tab) {
-    case 'student-dashboard':
-      return '/student/dashboard';
-    case 'student-recommendations':
-      return '/student/recommendations';
-    case 'student-study-plan':
-      return '/student/study-plan';
-    case 'student-what-if':
-      return '/student/what-if';
-    case 'student-gpa-plan':
-      return '/student/gpa-plan';
-    case 'student-registration':
-      return '/student/registration';
-    case 'student-training':
-      return '/student/training';
-    case 'student-attendance':
-      return '/student/attendance';
-
-    case 'advisor-dashboard':
-      return '/advisor/dashboard';
-    case 'advisor-plans':
-      return '/advisor/plans';
-    case 'advisor-students':
-      return '/advisor/students';
-    case 'advisor-registration':
-      return '/advisor/registration';
-
-    case 'instructor-grades':
-      return '/instructor/grades';
-    case 'instructor-attendance':
-      return '/instructor/attendance';
-
-    case 'ta-attendance':
-      return '/ta/attendance';
-
-    case 'admin-dashboard':
-      return '/admin/dashboard';
-    case 'admin-users':
-      return '/admin/users';
-    case 'admin-courses':
-      return '/admin/courses';
-    case 'admin-offerings':
-      return '/admin/offerings';
-    case 'admin-rules':
-      return '/admin/rules';
-    case 'admin-import':
-      return '/admin/import';
-    case 'admin-audit':
-      return '/admin/audit';
-    case 'admin-registration':
-      return '/admin/registration';
-    case 'admin-equivalency':
-      return '/admin/equivalency';
-
-    case 'head-analytics':
-      return '/department/analytics';
-    case 'head-hotspots':
-      return '/department/hotspots';
-    case 'head-seats':
-      return '/department/seats';
-
-    case 'process-records':
-      return '/process/records';
-    case 'process-registration':
-      return '/process/registration';
-
-    default:
-      return '/student/dashboard';
-  }
-};
+import { roleHome, canOpenPath, getTabFromPath, getPathFromTab } from './components/common/navigation.js';
+import { AssistantProvider } from './assistant/AssistantProvider.js';
+import { AssistantDock } from './assistant/AssistantDock.js';
+import { AgentLayer } from './assistant/AgentLayer.js';
 
 const DashboardLayout: React.FC = () => {
   const { t } = useLanguage();
@@ -162,13 +51,28 @@ const DashboardLayout: React.FC = () => {
   // Student pages are separate routes; staff areas keep one mounted dashboard
   // across their sub-pages, so their state (and loaded data) survives tab changes.
   const section = location.pathname.split('/')[1] || '';
-  const viewKey = section === 'student' ? location.pathname : section;
+  // After the assistant changes data (e.g. approves a schedule) the page reloads its data.
+  const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const onChanged = () => setRefreshKey(k => k + 1);
+    window.addEventListener('assistant:data-changed', onChanged);
+    return () => window.removeEventListener('assistant:data-changed', onChanged);
+  }, []);
+  const viewKey = `${section === 'student' ? location.pathname : section}#${refreshKey}`;
 
   return (
+    <AssistantProvider>
     <div className="flex min-h-screen flex-col bg-platform text-ink-900">
       <Header currentTab={currentTab} onSelectTab={handleSelectTab} />
-      <main id="app-shell-main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-        <div key={viewKey} className="animate-fade-in">
+      <main id="app-shell-main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 pb-28 sm:px-6 lg:px-8 lg:py-9 lg:pb-28">
+        <motion.div
+          key={viewKey}
+          // Opacity and a short rise only: no filter/transform is left behind once it
+          // ends, so fixed elements inside the page (toasts) still sit on the screen.
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0, transitionEnd: { transform: 'none' } }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+        >
           <Routes>
             {/* Student pages: for students only (staff see students through their own pages) */}
             <Route
@@ -260,7 +164,7 @@ const DashboardLayout: React.FC = () => {
             {/* Catch-all for inside protected area */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </div>
+        </motion.div>
       </main>
 
       <footer className="no-print border-t border-ink-200 bg-paper/60">
@@ -275,7 +179,10 @@ const DashboardLayout: React.FC = () => {
           <p>{t('متوافق مع بيانات نظام ابن الهيثم لشؤون الطلاب', 'Works with Ibn Al-Haitham student records')}</p>
         </div>
       </footer>
+      <AssistantDock />
+      <AgentLayer />
     </div>
+    </AssistantProvider>
   );
 };
 
@@ -324,6 +231,7 @@ const LoginPageContainer: React.FC = () => {
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
@@ -347,5 +255,6 @@ export default function App() {
         </BrowserRouter>
       </AuthProvider>
     </LanguageProvider>
+    </MotionConfig>
   );
 }

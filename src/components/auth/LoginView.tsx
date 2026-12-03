@@ -1,3 +1,4 @@
+import { AiOrb } from '../../assistant/AiOrb.js';
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -176,6 +177,21 @@ const DegreeRouteMap: React.FC<{ dir: 'rtl' | 'ltr'; t: (ar: string, en: string)
         strokeLinecap="round"
       />
 
+      {/* Trains travelling the lines */}
+      <g className="login-trains" aria-hidden="true">
+        {[
+          { pts: CORE, dur: 7, begin: 1.5, fill: '#fff4c2' },
+          { pts: AI, dur: 5.2, begin: 2.3, fill: '#f1e4fb' },
+          { pts: NET, dur: 5.8, begin: 3.1, fill: '#dcebfa' },
+        ].map((tr, i) => (
+          <circle key={i} r={6.5} fill={tr.fill} className="login-train" opacity={0}>
+            <set attributeName="opacity" to="1" begin={`${tr.begin}s`} />
+            <animateMotion dur={`${tr.dur}s`} begin={`${tr.begin}s`} repeatCount="indefinite" path={path(tr.pts)} />
+          </circle>
+        ))}
+      </g>
+      <circle cx={X(528)} cy={160} r={15} fill="none" stroke="#ffc72c" strokeWidth={3} className="login-grad-ring" aria-hidden="true" />
+
       {station(40, 160)}
       {station(130, 160)}
       {station(320, 100)}
@@ -262,6 +278,21 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
     <div className="flex min-h-screen flex-col bg-paper lg:flex-row">
       {/* Route-map slab */}
       <aside className="sign-slab relative hidden overflow-hidden text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+        <div className="login-float pointer-events-none absolute inset-0" aria-hidden="true">
+          {Array.from({ length: 16 }).map((_, i) => (
+            <span
+              key={i}
+              style={{
+                insetInlineStart: `${(i * 37 + 7) % 100}%`,
+                bottom: `${-((i * 13) % 40)}px`,
+                width: `${4 + (i % 3) * 2}px`,
+                height: `${4 + (i % 3) * 2}px`,
+                animationDuration: `${10 + (i % 5) * 2.5}s`,
+                animationDelay: `${-i * 1.4}s`,
+              }}
+            />
+          ))}
+        </div>
         <div className="flex items-center gap-3">
           <BrandMark size={44} variant="onDark" />
           <div>
@@ -274,6 +305,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
           <h1 className="t-display display-tight max-w-[16ch] text-[34px] !text-white xl:text-[40px]">
             {t('دليلك من أول مقرر حتى يوم التخرج', 'Your guide from first course to graduation day')}
           </h1>
+          <div className="login-ai-badge mt-6">
+            <AiOrb size={30} state="idle" />
+            <span className="text-[13px] font-semibold text-white/90">
+              {t('مع المساعد الذكي Smart Advisor: اسأله بصوتك ويُنفّذ لك على الشاشة', 'With Smart Advisor, the AI assistant: ask by voice and watch it work on screen')}
+            </span>
+          </div>
           <div className="mt-8 max-w-[560px]">
             <DegreeRouteMap dir={dir} t={t} />
           </div>

@@ -426,7 +426,7 @@ export const AdvisorDashboard: React.FC<AdvisorDashboardProps> = ({ currentTab, 
                     </tr>
                   ) : (
                     triageFiltered.map(student => (
-                      <tr key={student.id}>
+                      <tr key={student.id} data-ai-student={student.id}>
                         <td>
                           <div className="flex items-center gap-3">
                             <RiskBar level={student.riskLevel} />
@@ -599,7 +599,7 @@ export const AdvisorDashboard: React.FC<AdvisorDashboardProps> = ({ currentTab, 
                       const pct = Math.min(100, Math.round((student.completedCredits / 134) * 100));
                       const reviewed = isStudentReviewed(student);
                       return (
-                        <tr key={student.id}>
+                        <tr key={student.id} data-ai-student={student.id}>
                           <td>
                             <div className="flex items-center gap-3">
                               <RiskBar level={student.riskLevel} />
@@ -642,6 +642,7 @@ export const AdvisorDashboard: React.FC<AdvisorDashboardProps> = ({ currentTab, 
                               <button
                                 type="button"
                                 onClick={() => setTranscriptStudentId(student.id)}
+                                data-ai="transcript"
                                 className="btn btn-secondary btn-sm"
                               >
                                 <FileText aria-hidden="true" />

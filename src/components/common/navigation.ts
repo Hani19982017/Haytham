@@ -327,3 +327,118 @@ const ROLE_AREAS: Record<UserRole, string[]> = {
 /** May this role open this page? */
 export const canOpenPath = (role: UserRole | null | undefined, pathname: string): boolean =>
   !!role && (ROLE_AREAS[role] || []).some(area => `${pathname}/`.startsWith(area));
+
+// Helper to map URL pathname to sidebar tab
+export const getTabFromPath = (pathname: string): string => {
+  const p = pathname.replace(/^\//, '');
+  if (!p || p === 'student' || p === 'student/dashboard') return 'student-dashboard';
+  if (p === 'student/recommendations') return 'student-recommendations';
+  if (p === 'student/study-plan') return 'student-study-plan';
+  if (p === 'student/what-if') return 'student-what-if';
+  if (p === 'student/gpa-plan') return 'student-gpa-plan';
+  if (p === 'student/registration') return 'student-registration';
+  if (p === 'student/training') return 'student-training';
+  if (p === 'student/attendance' || p.startsWith('attend/') || /^a\//i.test(p)) return 'student-attendance';
+
+  if (p === 'advisor' || p === 'advisor/dashboard') return 'advisor-dashboard';
+  if (p === 'advisor/plans') return 'advisor-plans';
+  if (p === 'advisor/students') return 'advisor-students';
+  if (p === 'advisor/registration') return 'advisor-registration';
+
+  if (p === 'instructor' || p === 'instructor/grades') return 'instructor-grades';
+  if (p === 'instructor/attendance') return 'instructor-attendance';
+
+  if (p === 'ta' || p.startsWith('ta/')) return 'ta-attendance';
+
+  if (p === 'admin' || p === 'admin/dashboard') return 'admin-dashboard';
+  if (p === 'admin/users') return 'admin-users';
+  if (p === 'admin/courses') return 'admin-courses';
+  if (p === 'admin/offerings') return 'admin-offerings';
+  if (p === 'admin/rules') return 'admin-rules';
+  if (p === 'admin/import') return 'admin-import';
+  if (p === 'admin/audit') return 'admin-audit';
+  if (p === 'admin/registration') return 'admin-registration';
+  if (p === 'admin/equivalency') return 'admin-equivalency';
+
+  if (p === 'department' || p === 'department/analytics') return 'head-analytics';
+  if (p === 'department/hotspots') return 'head-hotspots';
+  if (p === 'department/seats') return 'head-seats';
+
+  if (p === 'process' || p === 'process/records') return 'process-records';
+  if (p === 'process/registration') return 'process-registration';
+
+  return 'student-dashboard';
+};
+
+// Map sidebar tab selection back to URL route
+export const getPathFromTab = (tab: string): string => {
+  switch (tab) {
+    case 'student-dashboard':
+      return '/student/dashboard';
+    case 'student-recommendations':
+      return '/student/recommendations';
+    case 'student-study-plan':
+      return '/student/study-plan';
+    case 'student-what-if':
+      return '/student/what-if';
+    case 'student-gpa-plan':
+      return '/student/gpa-plan';
+    case 'student-registration':
+      return '/student/registration';
+    case 'student-training':
+      return '/student/training';
+    case 'student-attendance':
+      return '/student/attendance';
+
+    case 'advisor-dashboard':
+      return '/advisor/dashboard';
+    case 'advisor-plans':
+      return '/advisor/plans';
+    case 'advisor-students':
+      return '/advisor/students';
+    case 'advisor-registration':
+      return '/advisor/registration';
+
+    case 'instructor-grades':
+      return '/instructor/grades';
+    case 'instructor-attendance':
+      return '/instructor/attendance';
+
+    case 'ta-attendance':
+      return '/ta/attendance';
+
+    case 'admin-dashboard':
+      return '/admin/dashboard';
+    case 'admin-users':
+      return '/admin/users';
+    case 'admin-courses':
+      return '/admin/courses';
+    case 'admin-offerings':
+      return '/admin/offerings';
+    case 'admin-rules':
+      return '/admin/rules';
+    case 'admin-import':
+      return '/admin/import';
+    case 'admin-audit':
+      return '/admin/audit';
+    case 'admin-registration':
+      return '/admin/registration';
+    case 'admin-equivalency':
+      return '/admin/equivalency';
+
+    case 'head-analytics':
+      return '/department/analytics';
+    case 'head-hotspots':
+      return '/department/hotspots';
+    case 'head-seats':
+      return '/department/seats';
+
+    case 'process-records':
+      return '/process/records';
+    case 'process-registration':
+      return '/process/registration';
+
+    default:
+      return '/student/dashboard';
+  }
+};

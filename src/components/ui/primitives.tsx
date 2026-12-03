@@ -100,6 +100,43 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ title, description, ic
 );
 
 /* ----------------------------------------------------------------------------
+ * CountUp — a number that counts up to its value when it appears or changes.
+ * -------------------------------------------------------------------------- */
+export const CountUp: React.FC<{ value: number; decimals?: number; duration?: number }> = ({ value, decimals = 0, duration = 900 }) => {
+  const [shown, setShown] = React.useState(value);
+  const from = React.useRef(0);
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value);
+      from.current = value;
+      return;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(a + (value - a) * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = value;
+    };
+  }, [value, duration]);
+  return <>{shown.toFixed(decimals)}</>;
+};
+
+const animatedValue = (value: React.ReactNode): React.ReactNode => {
+  if (typeof value === 'number' && Number.isFinite(value)) return <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 2} />;
+  if (typeof value === 'string' && /^\d{1,6}(\.\d{1,3})?$/.test(value)) return <CountUp value={parseFloat(value)} decimals={value.split('.')[1]?.length || 0} />;
+  return value;
+};
+
+/* ----------------------------------------------------------------------------
  * Stat — one figure with its label. Used sparingly, in rows.
  * -------------------------------------------------------------------------- */
 interface StatProps {
@@ -122,7 +159,7 @@ export const Stat: React.FC<StatProps> = ({ label, value, unit, hint, tone = 'in
         {Icon && <Icon className={cn('h-4 w-4', toneText[tone])} aria-hidden="true" />}
       </div>
       <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className={cn('t-num text-[30px] font-extrabold leading-none', toneText[tone])}>{value}</span>
+        <span className={cn('t-num text-[30px] font-extrabold leading-none', toneText[tone])}>{animatedValue(value)}</span>
         {unit && <span className="text-[12.5px] font-medium text-ink-500">{unit}</span>}
       </div>
       {hint && <div className="mt-2 text-[12px] leading-5 text-ink-500">{hint}</div>}
@@ -212,7 +249,7 @@ export const Meter: React.FC<{ value: number; tone?: Tone; className?: string; l
  * Loader — a train running between two stations
  * -------------------------------------------------------------------------- */
 export const Loader: React.FC<{ label?: React.ReactNode; className?: string; compact?: boolean }> = ({ label, className, compact }) => (
-  <div className={cn('flex flex-col items-center justify-center gap-3', compact ? 'py-6' : 'py-20', className)} role="status" aria-live="polite">
+  <div className={cn('flex flex-col items-center justify-center gap-3', compact ? 'py-6' : 'py-20', className)} role="status" aria-live="polite" data-loading>
     <div className="loader-track" aria-hidden="true">
       <span className="loader-stop" style={{ insetInlineStart: 0 }} />
       <span className="loader-stop" style={{ insetInlineEnd: 0 }} />

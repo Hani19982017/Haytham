@@ -175,7 +175,7 @@ export const ProcessOfficerRecordsView: React.FC = () => {
                   const pct = Math.min(100, Math.round((student.completedCredits / 134) * 100));
                   const onWarning = isOnWarning(student);
                   return (
-                    <tr key={student.id}>
+                    <tr key={student.id} data-ai-student={student.id}>
                       <td>
                         <p className="whitespace-nowrap font-semibold text-ink-900">{language === 'ar' ? student.nameAr : student.nameEn}</p>
                         <p className="text-[12px] text-ink-500">
@@ -209,7 +209,7 @@ export const ProcessOfficerRecordsView: React.FC = () => {
                             <Eye aria-hidden="true" />
                             {t('المقررات', 'Courses')}
                           </button>
-                          <button type="button" onClick={() => setTranscriptStudentId(student.id)} className="btn btn-ghost btn-sm">
+                          <button type="button" onClick={() => setTranscriptStudentId(student.id)} data-ai="transcript" className="btn btn-ghost btn-sm">
                             <FileText aria-hidden="true" />
                             {t('السجل الموثق', 'Transcript')}
                           </button>

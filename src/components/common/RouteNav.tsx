@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { getStationsForRole } from './navigation.js';
@@ -44,9 +45,18 @@ export const RouteNav: React.FC<RouteNavProps> = ({ currentTab, onSelectTab }) =
                   type="button"
                   onClick={() => onSelectTab(station.id)}
                   data-active={active}
+                  data-ai-nav={station.id}
                   aria-current={active ? 'page' : undefined}
                   className="route-station group relative flex flex-col items-center gap-2 rounded-lg px-3 pb-3 pt-2 focus-visible:outline-route-400"
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="route-marker"
+                      className="route-marker"
+                      aria-hidden="true"
+                      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                    />
+                  )}
                   <span className="route-station-dot relative z-[1]" aria-hidden="true" />
                   <span
                     className={
