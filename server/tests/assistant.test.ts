@@ -74,6 +74,7 @@ assert(speakNumbers('المعدل 2.00 والحد 2.5') === 'المعدل اثن
 assert(arabicNumber(15) === 'خمسة عشر' && arabicNumber(101) === 'مئة وواحد' && arabicNumber(2026) === 'ألفان وستة وعشرون' && arabicNumber(39) === 'تسعة وثلاثون', 'whole numbers in words (15, 101, 2026, 39)');
 assert(speakNumbers('العام 2026/2027 الساعة 10:30') === 'العام 2026/2027 الساعة 10:30', 'academic years and times are left for the voice to read');
 assert(speakNumbers('GPA 1.78', 'en') === 'GPA 1.78', 'English speech is left as it is');
+assert(speakNumbers('مُعَدَّلُكَ 1.78 فِي CS 210.') === 'مُعَدَّلُكَ واحد فاصلة ثمانية وسبعون فِي سي إس مئتان وعشرة.', 'numbers are read correctly inside a vocalised sentence');
 
 // ---------------------------------------------------------------- tools and permissions
 const names = TOOLS.map(t => t.name);
@@ -92,6 +93,7 @@ const advisor: AssistantCaller = { id: 'user_advisor', email: 'advisor@example.c
 const prompt = systemPrompt(advisor, 'ar', '/advisor/dashboard');
 assert(prompt.includes('Smart Advisor') && prompt.includes('advisor-registration') && prompt.includes('<speech>'), 'the instructions name the assistant, list the pages and the answer format');
 assert(prompt.includes('advisor-dashboard (فرز الطلاب)'), 'the instructions say which page the user is on');
+assert(prompt.includes('مشكولةً تشكيلاً كاملاً') && prompt.includes('لا GPA'), 'the spoken sentence is asked for fully vocalised (تشكيل) and without English words, so the voice reads it right');
 
 // ---------------------------------------------------------------- built-in Arabic commands
 function fakeCtx(caller: AssistantCaller, lang: 'ar' | 'en' = 'ar'): ToolContext {

@@ -35,8 +35,8 @@ export function serverTranscribeReady(): boolean {
   return (!!s.openai && usable('openai-stt')) || (!!s.gemini && usable('gemini-stt'));
 }
 
-/** Clean text for reading aloud: no markdown, no emoji, not too long. */
-export function speakable(text: string, max = 600): string {
+/** Clean text for reading aloud: no markdown, no emoji, not too long (diacritics are kept: they guide the voice). */
+export function speakable(text: string, max = 1200): string {
   return String(text || '')
     .replace(/[*_`#>|]/g, '')
     .replace(/\p{Extended_Pictographic}/gu, '')
