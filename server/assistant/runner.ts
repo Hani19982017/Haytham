@@ -5,6 +5,7 @@ import { toolsFor, toolByName, runUiTool } from './tools.js';
 import { signAction } from './actions.js';
 import { systemPrompt, splitReply } from './prompt.js';
 import { localAnswer } from './local.js';
+import { speakNumbers } from './spoken.js';
 import type { ChatProvider, ToolExecutor } from './providers/provider.js';
 import { ProviderError } from './providers/provider.js';
 import { openAiProvider } from './providers/openai.js';
@@ -120,7 +121,7 @@ export async function runAssistant(o: RunOptions): Promise<void> {
       const raw = await provider.chat(systemPrompt(caller, lang, o.currentPath), o.history.slice(-12), o.message, toolsFor(caller.role), exec);
       const { text, speech } = splitReply(raw);
       if (text) {
-        emit({ type: 'final', text, speech, mode: 'ai' });
+        emit({ type: 'final', text, speech: speakNumbers(speech, lang), mode: 'ai' });
         return;
       }
       throw new ProviderError('empty answer', 502);
@@ -148,7 +149,7 @@ export async function runAssistant(o: RunOptions): Promise<void> {
   emit({
     type: 'final',
     text: answer.text,
-    speech: answer.speech,
+    speech: speakNumbers(answer.speech, lang),
     mode: 'local',
     notice: provider ? undefined : lang === 'ar' ? 'الوضع المحلي: أفهم الطلبات الشائعة فقط. أضف مفتاح خدمة ذكاء اصطناعي لفهم أي طلب.' : 'Local mode: common requests only.',
   });

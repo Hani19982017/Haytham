@@ -5,6 +5,7 @@ import { runAssistant, providerFor } from '../assistant/runner.js';
 import { verifyAction, markUsed } from '../assistant/actions.js';
 import { synthesize, transcribe, serverVoiceReady, serverTranscribeReady } from '../assistant/speech.js';
 import { warmUp } from '../assistant/providers/anthropic.js';
+import { speakNumbers } from '../assistant/spoken.js';
 import { aiSettings } from '../assistant/config.js';
 import { examples } from '../assistant/local.js';
 import { ToolError } from '../assistant/types.js';
@@ -151,7 +152,8 @@ export function createAssistantRouter(getCaller: (req: Request) => AssistantCall
     const caller = getCaller(req);
     if (!caller) return res.status(401).json({ error: 'UNAUTHORIZED' });
     if (!allowed('speech', caller.id)) return res.status(204).end();
-    const out = await synthesize(String(req.body?.text || ''), langOf(req.body?.lang));
+    const lang = langOf(req.body?.lang);
+    const out = await synthesize(speakNumbers(String(req.body?.text || ''), lang), lang);
     if (!out) return res.status(204).end();
     res.setHeader('Content-Type', out.mime);
     res.setHeader('Cache-Control', 'private, max-age=3600');

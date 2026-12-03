@@ -48,8 +48,8 @@ export function systemPrompt(caller: AssistantCaller, lang: Lang, currentPath: s
     '</reply>',
     '<speech>',
     lang === 'ar'
-      ? 'جملة إلى ثلاث جمل قصيرة بالعربية الفصحى تُقرأ بصوت عالٍ: ما وجدتَه أو فعلتَه وما تحتاجه من المستخدم. بلا قوائم ولا رموز ولا تنسيق، والأرقام تُكتب كما تُنطق ببساطة.'
-      : '1-3 short spoken sentences: what you found or did and what you need from the user. No lists, symbols or formatting.',
+      ? 'جملة إلى ثلاث جمل قصيرة بالعربية الفصحى تُقرأ بصوت عالٍ: ما وجدتَه أو فعلتَه وما تحتاجه من المستخدم. بلا قوائم ولا رموز ولا تنسيق. اكتب الأرقام بالأرقام كما في الرد (مثل 1.78 و66.7%) ورموز المقررات كما هي (CS 210)، ولا تكتبها بالحروف: تُنطق آلياً نطقاً صحيحاً.'
+      : '1-3 short spoken sentences: what you found or did and what you need from the user. No lists, symbols or formatting; keep numbers as digits.',
     '</speech>',
   ].join('\n');
 }

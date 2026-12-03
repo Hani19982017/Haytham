@@ -64,7 +64,7 @@ const DashboardLayout: React.FC = () => {
     <AssistantProvider>
     <div className="flex min-h-screen flex-col bg-platform text-ink-900">
       <Header currentTab={currentTab} onSelectTab={handleSelectTab} />
-      <main id="app-shell-main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 pb-28 sm:px-6 lg:px-8 lg:py-9 lg:pb-28">
+      <main id="app-shell-main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 pb-10 sm:px-6 lg:px-8 lg:py-9 lg:pb-12">
         <motion.div
           key={viewKey}
           // Opacity and a short rise only: no filter/transform is left behind once it
@@ -167,8 +167,9 @@ const DashboardLayout: React.FC = () => {
         </motion.div>
       </main>
 
+      {/* Bottom padding keeps the footer text above the floating Smart Advisor button. */}
       <footer className="no-print border-t border-ink-200 bg-paper/60">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 px-4 py-4 text-[12px] text-ink-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 px-4 pt-4 pb-[92px] text-[12px] text-ink-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
             <span className="font-semibold text-ink-700">
               {t('مشروع تخرج: المستشار الأكاديمي الذكي', 'Graduation project: Smart Academic Advisor')}
