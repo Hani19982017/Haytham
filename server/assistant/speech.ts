@@ -2,19 +2,20 @@ import crypto from 'crypto';
 import { aiSettings } from './config.js';
 import { geminiSpeech, geminiTranscribe } from './providers/gemini.js';
 import { openAiSpeech, openAiTranscribe } from './providers/openai.js';
+import { azureSpeech } from './providers/azure.js';
 
 /**
  * The assistant's voice: a male voice speaking Modern Standard Arabic.
- * Gemini (free key) or the OpenAI-compatible service makes the audio; when
- * neither is set or both fail, the browser reads the text with its own voice.
- * (Claude has no voice of its own, so with only a Claude key the browser speaks.)
+ * Azure AI Speech (ar-SA-HamedNeural), Gemini or the OpenAI-compatible service
+ * makes the audio, in that order; when none is set or all fail, the browser
+ * reads the text with its own voice. (Claude has no voice of its own.)
  */
 const cache = new Map<string, { audio: Buffer; mime: string }>();
 const MAX_CACHE = 80;
 
 /** A service whose key was refused is skipped for a while instead of failing on every reply. */
 const refusedUntil = new Map<string, number>();
-const REFUSED_FOR_MS = 30 * 60_000;
+const REFUSED_FOR_MS = 10 * 60_000;
 const keyRefused = (err: any) =>
   [401, 403].includes(Number(err?.status)) || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|invalid.{0,20}api.?key|unauthori[sz]ed/i.test(String(err?.message || err));
 const usable = (engine: string) => (refusedUntil.get(engine) || 0) < Date.now();
@@ -25,7 +26,7 @@ function noteFailure(engine: string, err: any) {
 /** Can the server make the voice right now (otherwise the browser speaks)? */
 export function serverVoiceReady(): boolean {
   const s = aiSettings();
-  return s.voice && ((!!s.gemini && usable('gemini')) || (!!s.openai && usable('openai')));
+  return s.voice && ((!!s.azureSpeech && usable('azure')) || (!!s.gemini && usable('gemini')) || (!!s.openai && usable('openai')));
 }
 
 /** Can the server turn recorded speech into text right now? */
@@ -54,7 +55,8 @@ export async function synthesize(text: string, lang: 'ar' | 'en'): Promise<{ aud
   if (hit) return { ...hit, engine: 'cache' };
 
   const attempts: { engine: string; run: () => Promise<{ audio: Buffer; mime: string }> }[] = [];
-  // Gemini first when there is a Gemini key: its voices read Arabic best on the free tier.
+  // Azure first: its neural Arabic voices are the most natural and its free tier needs no billing.
+  if (s.azureSpeech && usable('azure')) attempts.push({ engine: 'azure', run: () => azureSpeech(s.azureSpeech!, clean, lang) });
   if (s.gemini && usable('gemini')) attempts.push({ engine: 'gemini', run: () => geminiSpeech(s.gemini!, clean, lang) });
   if (s.openai && usable('openai')) attempts.push({ engine: 'openai', run: () => openAiSpeech(s.openai!, clean, lang) });
 

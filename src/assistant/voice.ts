@@ -312,11 +312,24 @@ export interface Speaking {
 
 const MALE_HINT = /(hamed|shakir|naayf|maged|majed|tarik|tariq|omar|hamdan|bassel|rami|moaz|khalid|male|رجل)/i;
 
+/**
+ * Best voices first. Microsoft Edge offers natural male Arabic voices to web pages:
+ * Hamed (Saudi, closest to Modern Standard Arabic), then Shakir (Egyptian).
+ */
+const PREFERRED_VOICES: Record<'ar' | 'en', RegExp[]> = {
+  ar: [/hamed.*(natural|online)/i, /shakir.*(natural|online)/i, /(natural|online).*(hamed|shakir)/i],
+  en: [/(andrew|guy|brian|christopher).*(natural|online)/i],
+};
+
 function pickBrowserVoice(lang: 'ar' | 'en'): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === 'undefined') return null;
   const voices = speechSynthesis.getVoices();
   const own = voices.filter(v => v.lang?.toLowerCase().startsWith(lang));
   if (!own.length) return null;
+  for (const re of PREFERRED_VOICES[lang]) {
+    const hit = own.find(v => re.test(v.name));
+    if (hit) return hit;
+  }
   return own.find(v => MALE_HINT.test(v.name) && /natural|online|neural/i.test(v.name)) || own.find(v => MALE_HINT.test(v.name)) || own.find(v => /natural|online|neural/i.test(v.name)) || own[0];
 }
 

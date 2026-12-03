@@ -16,16 +16,21 @@
  *                   and for the Arabic male voice
  *   GEMINI_MODEL / GEMINI_TTS_MODEL / GEMINI_TTS_VOICE (default Charon, a male voice)
  *
+ *   AZURE_SPEECH_KEY + AZURE_SPEECH_REGION  the voice from Azure AI Speech (free tier: 500,000 characters a month);
+ *                   AZURE_SPEECH_VOICE (default ar-SA-HamedNeural, a male voice for Modern Standard Arabic)
+ *
  *   AI_PROVIDER     force "anthropic", "openai", "gemini" or "local" (local = built-in Arabic commands, no AI service)
  *   AI_VOICE        "off" to never make server voice (the browser's voice is used)
  *
- * Chat uses the first service that has a key, in the order above.
+ * Chat uses the first service that has a key, in the order above. The voice uses
+ * Azure first, then Gemini, then the OpenAI-compatible service, then the browser.
  */
 export interface AiSettings {
   provider: 'anthropic' | 'openai' | 'gemini' | 'local';
   anthropic?: { apiKey: string; baseUrl: string; model?: string };
   openai?: { apiKey: string; baseUrl: string; model: string; ttsModel: string; ttsVoice: string; sttModel: string };
   gemini?: { apiKey: string; model?: string; ttsModel?: string; ttsVoice: string };
+  azureSpeech?: { key: string; region: string; endpoint?: string; voiceAr: string; voiceEn: string };
   voice: boolean;
 }
 
@@ -77,11 +82,25 @@ export function aiSettings(): AiSettings {
         ttsVoice: env('GEMINI_TTS_VOICE') || 'Charon',
       }
     : undefined;
+  const azureKey = key('AZURE_SPEECH_KEY') || key('SPEECH_KEY');
+  // "West Europe" as shown in the portal → westeurope
+  const azureRegion = (env('AZURE_SPEECH_REGION') || env('SPEECH_REGION')).toLowerCase().replace(/[\s_-]+/g, '');
+  const azureEndpoint = env('AZURE_SPEECH_ENDPOINT') || undefined;
+  const azureSpeech =
+    azureKey && (azureRegion || azureEndpoint)
+      ? {
+          key: azureKey,
+          region: azureRegion,
+          endpoint: azureEndpoint,
+          voiceAr: env('AZURE_SPEECH_VOICE') || 'ar-SA-HamedNeural',
+          voiceEn: env('AZURE_SPEECH_VOICE_EN') || 'en-US-AndrewNeural',
+        }
+      : undefined;
   const forced = env('AI_PROVIDER').toLowerCase();
   let provider: AiSettings['provider'] = anthropic ? 'anthropic' : openai ? 'openai' : gemini ? 'gemini' : 'local';
   if (forced === 'local') provider = 'local';
   else if ((forced === 'anthropic' || forced === 'claude') && anthropic) provider = 'anthropic';
   else if (forced === 'gemini' && gemini) provider = 'gemini';
   else if (forced === 'openai' && openai) provider = 'openai';
-  return { provider, anthropic, openai, gemini, voice: env('AI_VOICE').toLowerCase() !== 'off' };
+  return { provider, anthropic, openai, gemini, azureSpeech, voice: env('AI_VOICE').toLowerCase() !== 'off' };
 }
